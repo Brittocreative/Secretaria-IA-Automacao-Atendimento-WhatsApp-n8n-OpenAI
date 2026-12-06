@@ -10,7 +10,7 @@ Esta branch contém a **primeira etapa segura** do Anderson: recebe eventos do W
 
 ## Endereços previstos
 
-- Editor n8n: https://n8n.beyondethewave.com (ainda não publicado).
+- Editor n8n: https://n8n.beyondethewave.com.br (ainda não publicado).
 - Webhook interno WAHA → n8n: `http://n8n:5678/webhook/anderson-inbound`.
 - Painel WAHA: `http://localhost:3000` somente por túnel SSH; não publicar no domínio.
 
@@ -18,7 +18,7 @@ Esta branch contém a **primeira etapa segura** do Anderson: recebe eventos do W
 
 1. Confirmar que `docker network inspect btw-edge` encontra a rede e que as portas loopback 3000 e 5678 estão livres. O Compose do BTW OS mostra `btw-edge`; não mexer nos volumes existentes.
 2. Copiar `.env.example` para `.env`, definir tags de imagens testadas e segredos longos. `chmod 600 .env`. A chave `N8N_ENCRYPTION_KEY` deve permanecer estável em backups.
-3. No Caddy do BTW OS, adicionar bloco para `http://n8n.{$DOMAIN}` (`n8n.beyondethewave.com` quando `DOMAIN=beyondethewave.com`) com `reverse_proxy n8n:5678`, importando a política `seguranca`. Configurar o túnel Cloudflare para encaminhar esse hostname ao Caddy e proteger **o editor** com Cloudflare Access. O WAHA usa webhook interno e não precisa de rota pública.
+3. No Caddy do BTW OS, adicionar bloco para `http://n8n.{$DOMAIN}` (`n8n.beyondethewave.com.br` quando `DOMAIN=beyondethewave.com.br`) com `reverse_proxy n8n:5678`, importando a política `seguranca`. Configurar o túnel Cloudflare para encaminhar esse hostname ao Caddy e proteger **o editor** com Cloudflare Access. O WAHA usa webhook interno e não precisa de rota pública.
 4. Executar `docker compose config` e então `docker compose up -d`. Não executar antes de preencher os segredos e confirmar tags.
 5. Acessar o n8n no domínio, criar dono com 2FA, importar `01_entrada_waha.json`. Criar credencial Header Auth com nome `X-Anderson-Webhook` e valor igual a `ANDERSON_WEBHOOK_TOKEN`. Criar credencial Postgres apontando para host `postgres`, banco `anderson`, usuário `anderson`. Selecionar as credenciais nos nós.
 6. Ativar o workflow. Pelo túnel SSH `ssh -L 3000:127.0.0.1:3000 usuario@vm`, acessar o painel WAHA em `http://localhost:3000`, criar/conectar sessão de **teste**. Conferir webhook `message` e enviar uma mensagem de teste de outro número.
