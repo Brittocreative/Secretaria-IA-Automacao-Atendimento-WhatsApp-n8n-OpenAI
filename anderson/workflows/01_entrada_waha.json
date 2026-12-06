@@ -1,0 +1,52 @@
+{
+  "name": "Anderson 01 | Entrada WAHA (captura segura)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "anderson-inbound",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "9b47f643-c4c8-4688-a2f7-b72371e949e8",
+      "name": "WAHA webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [240, 300],
+      "webhookId": "anderson-inbound"
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $input.first().json.body ?? $input.first().json; const p = e.payload ?? {}; if (e.event !== 'message' || p.fromMe === true || !p.id || !p.from || p.from.includes('@g.us') || p.from === 'status@broadcast') return []; const mime = String(p.media?.mimetype ?? ''); const kind = mime.startsWith('audio/') ? 'audio' : (p.hasMedia ? 'other' : 'text'); const rawUrl = String(p.media?.url ?? ''); let mediaUrl = ''; try { const u = new URL(rawUrl); if (u.origin === 'http://waha:3000' && u.pathname.startsWith('/api/files/')) mediaUrl = u.toString(); } catch {} const timestamp = Number(p.timestamp); const receivedAt = Number.isFinite(timestamp) && timestamp > 1500000000 && timestamp < Date.now() / 1000 + 300 ? new Date(timestamp * 1000).toISOString() : new Date().toISOString(); return [{json: {session: String(e.session ?? 'default').slice(0, 80), external_id: String(p.id).slice(0, 300), chat_id: String(p.from).slice(0, 160), body: String(p.body ?? '').slice(0, 10000), kind, media_url: mediaUrl, media_mime: mime.slice(0, 120), received_at: receivedAt}}];"
+      },
+      "id": "b6c30a99-e08a-4965-a915-633a5d443394",
+      "name": "Normalizar e filtrar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH c AS (INSERT INTO anderson.contacts (chat_id) VALUES ($1) ON CONFLICT (chat_id) DO UPDATE SET updated_at = now() RETURNING id, manual_opened, automation_enabled, opted_out, human_owner), m AS (INSERT INTO anderson.messages (channel, external_id, contact_id, direction, kind, body, media_url, media_mime, received_at) SELECT 'waha', $2, c.id, 'inbound', $3, $4, NULLIF($5, ''), NULLIF($6, ''), $7::timestamptz FROM c ON CONFLICT (channel, external_id) DO NOTHING RETURNING id) SELECT c.id AS contact_id, EXISTS(SELECT 1 FROM m) AS inserted, (c.manual_opened AND c.automation_enabled AND NOT c.opted_out AND c.human_owner IS NULL) AS eligible_for_next_stage FROM c",
+        "options": {
+          "queryReplacement": "={{ [$json.chat_id, $json.external_id, $json.kind, $json.body, $json.media_url, $json.media_mime, $json.received_at] }}"
+        }
+      },
+      "id": "6af6bb0a-12f4-4a2d-8614-339870da0054",
+      "name": "Registrar entrada idempotente",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "WAHA webhook": {"main": [[{"node": "Normalizar e filtrar", "type": "main", "index": 0}]]},
+    "Normalizar e filtrar": {"main": [[{"node": "Registrar entrada idempotente", "type": "main", "index": 0}]]}
+  },
+  "settings": {"executionOrder": "v1"},
+  "active": false,
+  "pinData": {},
+  "tags": []
+}
